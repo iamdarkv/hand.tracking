@@ -52,7 +52,7 @@ function read(lm){const p=lm.map(k=>({x:view.x+(1-k.x)*view.w,y:view.y+k.y*view.
 function detect(){
  const found=model.detectForVideo(video,performance.now()).landmarks.map(read).sort((a,b)=>a.p[0].x-b.p[0].x);
  // làm mượt khớp tay để không rung
- found.forEach(h=>{const old=hands.find(o=>dist(o.p[0],h.p[0])<h.s);if(old)h.p=h.p.map((n,i)=>{const o=old.p[i],a=Math.min(1,.3+dist(o,n)/h.s*2);return{x:o.x+(n.x-o.x)*a,y:o.y+(n.y-o.y)*a}})});
+ found.forEach(h=>{const old=hands.find(o=>dist(o.p[0],h.p[0])<h.s);h.stroke=old?.stroke;if(old)h.p=h.p.map((n,i)=>{const o=old.p[i],a=Math.min(1,.3+dist(o,n)/h.s*2);return{x:o.x+(n.x-o.x)*a,y:o.y+(n.y-o.y)*a}})});
  hands=found;
 }
 let ink=[];
@@ -67,10 +67,13 @@ function frame(now){
  if(touch&&!touching&&now>cool){next();cool=now+700}
  touching=touch;
  const [a,b]=hands;
- const pen=hands.find(h=>up(h,8,6)&&folded(h)), fist=hands.find(h=>!up(h,8,6)&&folded(h));
- if(fist)ink=[];
- if(pen){const p=pen.p[8];if(!ink.length||ink.at(-1)===null)ink.push([p]);else ink.at(-1).push(p)}
- else if(ink.length&&ink.at(-1)!==null)ink.push(null);
+ let pen=false,fist=false;
+ for(const h of hands){
+  const write=up(h,8,6)&&folded(h);
+  if(!up(h,8,6)&&folded(h)){fist=true;ink=[]}
+  if(write){pen=true;if(!ink.includes(h.stroke))ink.push(h.stroke=[]);h.stroke.push(h.p[8])}
+  else h.stroke=null;
+ }
  const show=b&&!pen&&!fist;
  gl.uniform2f(U.res,W,H);gl.uniform2f(U.off,view.x,view.y);gl.uniform2f(U.size,view.w,view.h);
  if(show)gl.uniform2fv(U.q,[a.p[8],b.p[8],b.p[4],a.p[4]].flatMap(p=>[p.x,p.y]));
@@ -78,7 +81,7 @@ function frame(now){
  gl.drawArrays(gl.TRIANGLES,0,3);
  g.clearRect(0,0,W,H);g.strokeStyle=g.fillStyle='#fff';g.lineWidth=1.5;
  g.lineWidth=7;g.lineCap=g.lineJoin='round';
- for(const l of ink)if(l){g.beginPath();g.moveTo(l[0].x,l[0].y);l.forEach(p=>g.lineTo(p.x,p.y));g.stroke()}
+ for(const l of ink)if(l.length){g.beginPath();g.moveTo(l[0].x,l[0].y);l.forEach(p=>g.lineTo(p.x,p.y));g.stroke()}
  g.lineWidth=1.5;
  for(const h of hands){
   for(const f of bones){g.beginPath();f.forEach(i=>g.lineTo(h.p[i].x,h.p[i].y));g.stroke()}
